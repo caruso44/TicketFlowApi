@@ -1,6 +1,85 @@
-@TicketFlowApi_HostAddress = http://localhost:5235
+@host = http://localhost:5235
 
-GET {{TicketFlowApi_HostAddress}}/weatherforecast/
-Accept: application/json
+### ── Organizations ──
+POST {{host}}/organizations
+Content-Type: application/json
+
+{ "name": "Acme" }
 
 ###
+GET {{host}}/organizations
+
+###
+GET {{host}}/organizations/1
+
+###
+PUT {{host}}/organizations/1
+Content-Type: application/json
+
+{ "name": "Acme Corp" }
+
+###
+DELETE {{host}}/organizations/1
+
+### ── Users ──
+POST {{host}}/users
+Content-Type: application/json
+
+{ "name": "Ana", "email": "ana@acme.com", "organizationId": 1 }
+
+###
+GET {{host}}/users
+
+###
+GET {{host}}/users/1
+
+###
+PUT {{host}}/users/1
+Content-Type: application/json
+
+{ "name": "Ana Souza", "email": "ana@acme.com", "organizationId": 1 }
+
+###
+DELETE {{host}}/users/1
+
+### ── Tickets ──
+POST {{host}}/tickets
+Content-Type: application/json
+
+{ "title": "Erro no login", "subject": "Login", "userId": 1 }
+
+###
+GET {{host}}/tickets
+
+###
+GET {{host}}/tickets/1
+
+###
+PUT {{host}}/tickets/1
+Content-Type: application/json
+
+{ "title": "Erro no login", "subject": "Login", "status": "Closed" }
+
+###
+DELETE {{host}}/tickets/1
+
+### ── Messages ──
+POST {{host}}/tickets/1/messages
+Content-Type: application/json
+
+{ "authorId": 1, "content": "Não consigo entrar no sistema." }
+
+###
+GET {{host}}/tickets/1/messages
+
+###
+GET {{host}}/messages/1
+
+###
+PUT {{host}}/messages/1
+Content-Type: application/json
+
+{ "content": "Não consigo entrar no sistema desde ontem." }
+
+###
+DELETE {{host}}/messages/1
