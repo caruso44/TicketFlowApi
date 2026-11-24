@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using TicketAPI.Data;
 using TicketAPI.Endpoints;
+using TicketAPI.Configuration; 
 
 DotNetEnv.Env.TraversePath().Load();
 
@@ -64,6 +65,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+builder.Services.AddRateLimitAndThrottling(); 
 builder.Services.AddAuthorization();
 var app = builder.Build();
 
@@ -72,7 +74,6 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
 
-    // Com --seed, popula o banco e encerra sem subir o servidor.
     if (args.Contains("--seed"))
     {
         await DbSeeder.SeedAsync(db);
@@ -93,6 +94,7 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapOrganizationEndpoints();
 app.MapUserEndpoints();
