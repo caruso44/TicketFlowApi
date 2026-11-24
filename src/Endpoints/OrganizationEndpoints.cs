@@ -9,20 +9,17 @@ public static class OrganizationEndpoints
 {
     public static void MapOrganizationEndpoints(this WebApplication app)
     {
-        var g = app.MapGroup("/organizations");
+        var g = app.MapGroup("/organizations").RequireAuthorization();
 
-        // ── LISTAR ── GET /organizations
         g.MapGet("/", async (AppDbContext db) =>
             Results.Ok(await db.Organizations.ToListAsync()));
 
-        // ── BUSCAR ── GET /organizations/5
         g.MapGet("/{id:int}", async (int id, AppDbContext db) =>
         {
             var org = await db.Organizations.FindAsync(id);
             return org is null ? Results.NotFound() : Results.Ok(org);
         });
 
-        // ── CRIAR ── POST /organizations
         g.MapPost("/", async (CreateOrganizationRequest req, AppDbContext db) =>
         {
             var org = new Organization { Name = req.Name };
@@ -33,7 +30,6 @@ public static class OrganizationEndpoints
             return Results.Created($"/organizations/{org.Id}", org);
         });
 
-        // ── EDITAR ── PUT /organizations/5
         g.MapPut("/{id:int}", async (int id, UpdateOrganizationRequest req, AppDbContext db) =>
         {
             var org = await db.Organizations.FindAsync(id);
@@ -45,7 +41,6 @@ public static class OrganizationEndpoints
             return Results.NoContent();
         });
 
-        // ── APAGAR ── DELETE /organizations/5
         g.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
             var org = await db.Organizations.FindAsync(id);

@@ -9,12 +9,9 @@ public static class MessageEndpoints
 {
     public static void MapMessageEndpoints(this WebApplication app)
     {
-        // Mensagens sempre pertencem a um ticket, então listar e criar
-        // ficam aninhados na rota do ticket.
-        var porTicket = app.MapGroup("/tickets/{ticketId:int}/messages");
+        var g = app.MapGroup("/tickets/{ticketId:int}/messages").RequireAuthorization();
 
-        // ── LISTAR DO TICKET ── GET /tickets/5/messages
-        porTicket.MapGet("/", async (int ticketId, AppDbContext db) =>
+        g.MapGet("/", async (int ticketId, AppDbContext db) =>
         {
             if (!await db.Tickets.AnyAsync(t => t.Id == ticketId))
                 return Results.NotFound();
@@ -27,8 +24,7 @@ public static class MessageEndpoints
             return Results.Ok(mensagens);
         });
 
-        // ── CRIAR NO TICKET ── POST /tickets/5/messages
-        porTicket.MapPost("/", async (int ticketId, CreateMessageRequest req, AppDbContext db) =>
+        g.MapPost("/", async (int ticketId, CreateMessageRequest req, AppDbContext db) =>
         {
             if (!await db.Tickets.AnyAsync(t => t.Id == ticketId))
                 return Results.NotFound();
@@ -49,18 +45,15 @@ public static class MessageEndpoints
             return Results.Created($"/messages/{message.Id}", message);
         });
 
-        // Buscar, editar e apagar uma mensagem específica: o id já basta.
-        var g = app.MapGroup("/messages");
+        var message_endpoint = app.MapGroup("/messages").RequireAuthorization();
 
-        // ── BUSCAR ── GET /messages/5
-        g.MapGet("/{id:int}", async (int id, AppDbContext db) =>
+        message_endpoint.MapGet("/{id:int}", async (int id, AppDbContext db) =>
         {
             var message = await db.Messages.FindAsync(id);
             return message is null ? Results.NotFound() : Results.Ok(message);
         });
 
-        // ── EDITAR ── PUT /messages/5
-        g.MapPut("/{id:int}", async (int id, UpdateMessageRequest req, AppDbContext db) =>
+        message_endpoint.MapPut("/{id:int}", async (int id, UpdateMessageRequest req, AppDbContext db) =>
         {
             var message = await db.Messages.FindAsync(id);
             if (message is null) return Results.NotFound();
@@ -71,8 +64,7 @@ public static class MessageEndpoints
             return Results.NoContent();
         });
 
-        // ── APAGAR ── DELETE /messages/5
-        g.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
+        message_endpoint.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
             var message = await db.Messages.FindAsync(id);
             if (message is null) return Results.NotFound();
