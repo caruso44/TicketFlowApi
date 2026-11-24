@@ -6,8 +6,6 @@ using TicketAPI.Model;
 
 namespace TicketAPI.Data;
 
-// Popula o banco com dados falsos para desenvolvimento.
-// Uso: docker compose run --rm api --seed
 public static class DbSeeder
 {
     const int TotalOrganizations = 15;
@@ -97,11 +95,10 @@ public static class DbSeeder
             return;
         }
 
-        Randomizer.Seed = new Random(42);   // mesma semente = mesmos dados a cada execução
+        Randomizer.Seed = new Random(42);
         var faker = new Faker("pt_BR");
         var now = DateTime.UtcNow;
 
-        // ── Organizações ──
         var organizations = Enumerable.Range(0, TotalOrganizations)
             .Select(_ => new Organization
             {
@@ -111,9 +108,8 @@ public static class DbSeeder
             .ToList();
 
         db.Organizations.AddRange(organizations);
-        await db.SaveChangesAsync();     // preenche os Ids, necessários para os usuários
+        await db.SaveChangesAsync();
 
-        // ── Usuários ──
         var users = new List<User>();
         foreach (var org in organizations)
         {
@@ -135,7 +131,6 @@ public static class DbSeeder
         db.Users.AddRange(users);
         await db.SaveChangesAsync();
 
-        // ── Tickets ──
         var tickets = new List<Ticket>();
         for (var i = 0; i < TotalTickets; i++)
         {
@@ -170,8 +165,6 @@ public static class DbSeeder
         db.Tickets.AddRange(tickets);
         await db.SaveChangesAsync();
 
-        // ── Mensagens ──
-        // Conversa alternando entre quem abriu o ticket e um atendente.
         var messages = new List<Message>();
         foreach (var ticket in tickets)
         {
@@ -205,7 +198,6 @@ public static class DbSeeder
             $"{tickets.Count} tickets, {messages.Count} mensagens.");
     }
 
-    // Data aleatória entre start e end, sempre em UTC (o Postgres exige para timestamptz).
     static DateTime Between(Faker faker, DateTime start, DateTime end)
     {
         if (end <= start) return DateTime.SpecifyKind(start, DateTimeKind.Utc);
@@ -215,7 +207,6 @@ public static class DbSeeder
 
     static DateTime Min(DateTime a, DateTime b) => a < b ? a : b;
 
-    // "José da Silva & Cia" -> "josedasilvacia"
     static string Slug(string text)
     {
         var normalized = text.Normalize(NormalizationForm.FormD);
