@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 
 namespace TicketAPI.Configuration;
 
-public static class ThrottlingConfig
+public static class RateLimitAndThrottlingConfig
 {
     public static IServiceCollection AddRateLimitAndThrottling(this IServiceCollection services)
     {

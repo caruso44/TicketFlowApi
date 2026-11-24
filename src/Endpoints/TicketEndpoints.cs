@@ -32,8 +32,8 @@ public static class TicketEndpoints
                 UserId = req.UserId
             };
 
-            db.Tickets.Add(ticket);          // marca para inserir (ainda não foi ao banco)
-            await db.SaveChangesAsync();     // executa o INSERT; o Id é preenchido aqui
+            db.Tickets.Add(ticket);
+            await db.SaveChangesAsync();
 
             return Results.Created($"/tickets/{ticket.Id}", ticket);   // 201
         });
@@ -43,12 +43,12 @@ public static class TicketEndpoints
             var ticket = await db.Tickets.FindAsync(id);
             if (ticket is null) return Results.NotFound();
 
-            ticket.Title = req.Title;        // só altera o objeto...
+            ticket.Title = req.Title;
             ticket.Subject = req.Subject;
             ticket.Status = req.Status;
             ticket.UpdatedAt = DateTime.UtcNow;
 
-            await db.SaveChangesAsync();     // ...e o EF detecta a mudança e gera o UPDATE
+            await db.SaveChangesAsync();
             return Results.NoContent();      // 204
         });
 
