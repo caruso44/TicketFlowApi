@@ -9,20 +9,17 @@ public static class UserEndpoints
 {
     public static void MapUserEndpoints(this WebApplication app)
     {
-        var g = app.MapGroup("/users");
+        var g = app.MapGroup("/users").RequireAuthorization();
 
-        // ── LISTAR ── GET /users
         g.MapGet("/", async (AppDbContext db) =>
             Results.Ok(await db.Users.ToListAsync()));
 
-        // ── BUSCAR ── GET /users/5
         g.MapGet("/{id:int}", async (int id, AppDbContext db) =>
         {
             var user = await db.Users.FindAsync(id);
             return user is null ? Results.NotFound() : Results.Ok(user);
         });
 
-        // ── CRIAR ── POST /users
         g.MapPost("/", async (CreateUserRequest req, AppDbContext db) =>
         {
             if (!await db.Organizations.AnyAsync(o => o.Id == req.OrganizationId))
@@ -41,7 +38,6 @@ public static class UserEndpoints
             return Results.Created($"/users/{user.Id}", user);
         });
 
-        // ── EDITAR ── PUT /users/5
         g.MapPut("/{id:int}", async (int id, UpdateUserRequest req, AppDbContext db) =>
         {
             var user = await db.Users.FindAsync(id);
@@ -58,7 +54,6 @@ public static class UserEndpoints
             return Results.NoContent();
         });
 
-        // ── APAGAR ── DELETE /users/5
         g.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
             var user = await db.Users.FindAsync(id);
