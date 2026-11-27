@@ -9,18 +9,30 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Organization> Organizations => Set<Organization>();
-    public DbSet<Login> Logins => Set<Login>();
+    public DbSet<EmailToken> EmailTokens => Set<EmailToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>()
             .HasOne<Organization>()
             .WithMany()
-            .HasForeignKey(u => u.OrganizationId);
+            .HasForeignKey(u => u.OrganizationId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<User>()
+            .HasIndex(u => u.Email)
+            .IsUnique();
+
         modelBuilder.Entity<Ticket>()
             .HasOne<User>()
             .WithMany()
             .HasForeignKey(t => t.UserId);
+        modelBuilder.Entity<Ticket>()
+            .HasOne<Organization>()
+            .WithMany()
+            .HasForeignKey(t => t.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         modelBuilder.Entity<Message>()
             .HasOne<Ticket>()
             .WithMany()
@@ -29,8 +41,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .HasOne<User>()
             .WithMany()
             .HasForeignKey(m => m.AuthorId);
+        modelBuilder.Entity<Message>()
+            .HasOne<Organization>()
+            .WithMany()
+            .HasForeignKey(m => m.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<EmailToken>()
+            .HasIndex(t => new { t.Email, t.TokenHash });
     }
-
-};
-
-
+}

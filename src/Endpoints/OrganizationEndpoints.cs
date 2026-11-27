@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TicketAPI.Auth;
 using TicketAPI.Data;
 using TicketAPI.Dtos;
 using TicketAPI.Model;
@@ -9,7 +10,7 @@ public static class OrganizationEndpoints
 {
     public static void MapOrganizationEndpoints(this WebApplication app)
     {
-        var g = app.MapGroup("/organizations").RequireAuthorization();
+        var g = app.MapGroup("/organizations").RequireAuthorization().RequireAdmin();
 
         g.MapGet("/", async (AppDbContext db) =>
             Results.Ok(await db.Organizations.ToListAsync()));
