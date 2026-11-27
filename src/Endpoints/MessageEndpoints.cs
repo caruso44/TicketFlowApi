@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using TicketAPI.Auth;
 using TicketAPI.Data;
 using TicketAPI.Dtos;
 using TicketAPI.Model;
@@ -11,9 +13,12 @@ public static class MessageEndpoints
     {
         var g = app.MapGroup("/tickets/{ticketId:int}/messages").RequireAuthorization().RequireRateLimiting("throttling").RequireRateLimiting("ratelimit");
 
-        g.MapGet("/", async (int ticketId, AppDbContext db) =>
+        g.MapGet("/", async (int ticketId, ClaimsPrincipal principal, AppDbContext db) =>
         {
-            if (!await db.Tickets.AnyAsync(t => t.Id == ticketId))
+            var me = await db.GetCurrentUserAsync(principal);
+            if (me is null) return Results.Forbid();
+
+            if (!await db.Tickets.VisibleTo(me).AnyAsync(t => t.Id == ticketId))
                 return Results.NotFound();
 
             var mensagens = await db.Messages
@@ -24,19 +29,21 @@ public static class MessageEndpoints
             return Results.Ok(mensagens);
         });
 
-        g.MapPost("/", async (int ticketId, CreateMessageRequest req, AppDbContext db) =>
+        g.MapPost("/", async (int ticketId, CreateMessageRequest req, ClaimsPrincipal principal, AppDbContext db) =>
         {
-            if (!await db.Tickets.AnyAsync(t => t.Id == ticketId))
-                return Results.NotFound();
+            var me = await db.GetCurrentUserAsync(principal);
+            if (me is null) return Results.Forbid();
 
-            if (!await db.Users.AnyAsync(u => u.Id == req.AuthorId))
-                return Results.BadRequest($"Usuário {req.AuthorId} não existe.");
+            var ticket = await db.Tickets.VisibleTo(me).FirstOrDefaultAsync(t => t.Id == ticketId);
+            if (ticket is null)
+                return Results.NotFound();
 
             var message = new Message
             {
-                TicketId = ticketId,
-                AuthorId = req.AuthorId,
-                Content = req.Content
+                TicketId = ticket.Id,
+                AuthorId = me.Id,
+                Content = req.Content,
+                TenantId = ticket.TenantId
             };
 
             db.Messages.Add(message);
@@ -47,15 +54,21 @@ public static class MessageEndpoints
 
         var message_endpoint = app.MapGroup("/messages").RequireAuthorization();
 
-        message_endpoint.MapGet("/{id:int}", async (int id, AppDbContext db) =>
+        message_endpoint.MapGet("/{id:int}", async (int id, ClaimsPrincipal principal, AppDbContext db) =>
         {
-            var message = await db.Messages.FindAsync(id);
+            var me = await db.GetCurrentUserAsync(principal);
+            if (me is null) return Results.Forbid();
+
+            var message = await db.Messages.VisibleTo(me).FirstOrDefaultAsync(m => m.Id == id);
             return message is null ? Results.NotFound() : Results.Ok(message);
         });
 
-        message_endpoint.MapPut("/{id:int}", async (int id, UpdateMessageRequest req, AppDbContext db) =>
+        message_endpoint.MapPut("/{id:int}", async (int id, UpdateMessageRequest req, ClaimsPrincipal principal, AppDbContext db) =>
         {
-            var message = await db.Messages.FindAsync(id);
+            var me = await db.GetCurrentUserAsync(principal);
+            if (me is null) return Results.Forbid();
+
+            var message = await db.Messages.VisibleTo(me).FirstOrDefaultAsync(m => m.Id == id);
             if (message is null) return Results.NotFound();
 
             message.Content = req.Content;
@@ -64,9 +77,12 @@ public static class MessageEndpoints
             return Results.NoContent();
         });
 
-        message_endpoint.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
+        message_endpoint.MapDelete("/{id:int}", async (int id, ClaimsPrincipal principal, AppDbContext db) =>
         {
-            var message = await db.Messages.FindAsync(id);
+            var me = await db.GetCurrentUserAsync(principal);
+            if (me is null) return Results.Forbid();
+
+            var message = await db.Messages.VisibleTo(me).FirstOrDefaultAsync(m => m.Id == id);
             if (message is null) return Results.NotFound();
 
             db.Messages.Remove(message);

@@ -2,7 +2,10 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using TicketAPI.Auth;
+using TicketAPI.Configuration;
 using TicketAPI.Data;
 using TicketAPI.Dtos;
 using TicketAPI.Model;
@@ -16,33 +19,70 @@ public static class LoginEndpoints
         var bcryptCost = app.Configuration.GetValue<int>("Auth:BcryptCost");
         var jwt_secret = app.Configuration.GetValue<string>("Jwt:Secret") ?? throw new InvalidOperationException("Jwt:Secret não configurado.");
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt_secret));
+
+        app.MapPost("/SendCode", async (SendCodeRequest req, AppDbContext db, IEmailService email,
+            IOptions<EmailSettings> emailSettings, ILogger<EmailService> logger) =>
+        {
+            if (string.IsNullOrWhiteSpace(req.Email))
+                return Results.BadRequest("E-mail obrigatório.");
+
+            var active = await db.Users.AnyAsync(u => u.Email == req.Email && u.PasswordHash != null);
+            var cooldown = DateTime.UtcNow.AddSeconds(-60);
+            var recentlySent = await db.EmailTokens.AnyAsync(t => t.Email == req.Email && t.CreatedAt > cooldown);
+
+            if (!active && !recentlySent)
+            {
+                var code = await db.IssueEmailTokenAsync(req.Email,
+                    TimeSpan.FromHours(emailSettings.Value.TokenExpirationHours));
+                await db.SaveChangesAsync();
+                try
+                {
+                    await email.EnviarConfirmacaoAsync(req.Email, code);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Falha ao enviar código de confirmação");
+                    return Results.Problem("Não foi possível enviar o e-mail.", statusCode: StatusCodes.Status503ServiceUnavailable);
+                }
+            }
+
+            return Results.Accepted();
+        }).RequireRateLimiting("ratelimit");
+
         app.MapPost("/Register", async (CreateLoginRequest req, AppDbContext db) =>
         {
-            if (await db.Logins.AnyAsync(l => l.Email == req.Email))
+            if (string.IsNullOrEmpty(req.Token))
+                return Results.BadRequest("Código de confirmação obrigatório.");
+
+            var existing = await db.Users.FirstOrDefaultAsync(u => u.Email == req.Email);
+            if (existing?.PasswordHash is not null)
                 return Results.Conflict("E-mail já cadastrado.");
-            var hash = BCrypt.Net.BCrypt.HashPassword(req.Password, bcryptCost);
-            var login = new Login
-            {
-                Name = req.Name,
-                Email = req.Email,
-                Password = hash
-            };
-            db.Logins.Add(login);
+
+            if (await db.ConsumeEmailTokenAsync(req.Email, req.Token) is null)
+                return Results.BadRequest("Código inválido ou expirado.");
+
+            var user = existing ?? db.Users.Add(new User { Name = req.Name, Email = req.Email }).Entity;
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password, bcryptCost);
             await db.SaveChangesAsync();
 
-            return Results.Ok(new { login.Name, login.Email });
-        });
+            return Results.Ok(new { user.Name, user.Email });
+        }).RequireRateLimiting("ratelimit");
+
         app.MapPost("/Login", async (LoginRequest req, AppDbContext db) =>
         {
-            var login = await db.Logins.FirstOrDefaultAsync(l => l.Email == req.Email);
-            if(login is null || !BCrypt.Net.BCrypt.Verify(req.Password, login.Password))
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Email == req.Email);
+            if (user?.PasswordHash is null || !BCrypt.Net.BCrypt.Verify(req.Password, user.PasswordHash))
             {
                 return Results.Unauthorized();
             }
             var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
             var expires = DateTime.UtcNow.AddMinutes(15);
             var token = new JwtSecurityToken(
-                claims: [ new Claim(JwtRegisteredClaimNames.Sub, login.Email) ],
+                claims:
+                [
+                    new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+                    new Claim(JwtRegisteredClaimNames.Email, user.Email)
+                ],
                 expires: expires,
                 signingCredentials: credentials);
 
@@ -54,19 +94,17 @@ public static class LoginEndpoints
                 expiresAt = expires
             });
         });
+
         app.MapPost("/UpdateLogin", async (UpdateLoginRequest req, AppDbContext db) =>
         {
-            var login = await db.Logins.FirstOrDefaultAsync(l => l.Email == req.Email);
-            if(login is null || !BCrypt.Net.BCrypt.Verify(req.OldPassword, login.Password))
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Email == req.Email);
+            if (user?.PasswordHash is null || !BCrypt.Net.BCrypt.Verify(req.OldPassword, user.PasswordHash))
             {
                 return Results.Unauthorized();
             }
-            var hash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword, bcryptCost);
-            login.Password = hash;
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword, bcryptCost);
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
-        
-        
     }
 }

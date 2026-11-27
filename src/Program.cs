@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TicketAPI.Data;
 using TicketAPI.Endpoints;
 using TicketAPI.Configuration; 
+using TicketAPI.Cli;
 
 DotNetEnv.Env.TraversePath().Load();
 
@@ -9,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApiDocumentation();
 builder.Services.AddDataBase(builder.Configuration);
+builder.Services.AddEmail(builder.Configuration);
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddRateLimitAndThrottling(); 
 builder.Services.AddAuthorization();
@@ -22,6 +24,13 @@ using (var scope = app.Services.CreateScope())
     if (args.Contains("--seed"))
     {
         await DbSeeder.SeedAsync(db);
+        return;
+    }
+
+    if (args.Contains("create-admin"))
+    {
+        Environment.ExitCode = await CreateAdminCommand.RunAsync(
+            args, db, app.Configuration.GetValue<int>("Auth:BcryptCost"));
         return;
     }
 }

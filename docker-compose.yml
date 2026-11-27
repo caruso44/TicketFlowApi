@@ -22,11 +22,25 @@ services:
       ConnectionStrings__Default: "Host=db;Port=5432;Database=ticketflow;Username=postgres;Password=${POSTGRES_PASSWORD}"
       Auth__BcryptCost: 12
       Jwt__Secret: ${Jwt__Secret}
+      Email__Host: ${Email__Host:-mailpit}
+      Email__Port: ${Email__Port:-1025}
+      Email__User: ${Email__User:-}
+      Email__Password: ${Email__Password:-}
+      Email__From: ${Email__From:-noreply@ticketflow.local}
+      Email__ConfirmationUrl: ${Email__ConfirmationUrl:-http://localhost:3001/confirmar}
     ports:
       - "5235:8080"
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  mailpit:
+    image: axllent/mailpit:v1.21.0
+    ports:
+      - "8025:8025"
+      - "1025:1025"
 
 volumes:
   pgdata:

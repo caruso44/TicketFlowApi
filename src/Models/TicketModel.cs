@@ -10,4 +10,5 @@ public class Ticket
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; } 
     public DateTime? FinishedAt {get; set; }
+    public int TenantId {get; set; }
 }

@@ -145,6 +145,7 @@ public static class DbSeeder
                 Subject = subject,
                 Status = status,
                 UserId = owner.Id,
+                TenantId = owner.OrganizationId!.Value,
                 CreatedAt = createdAt,
             };
 
@@ -168,7 +169,9 @@ public static class DbSeeder
         var messages = new List<Message>();
         foreach (var ticket in tickets)
         {
-            var support = faker.PickRandom(users.Where(u => u.Id != ticket.UserId).Take(50).ToList());
+            var support = faker.PickRandom(users
+                .Where(u => u.OrganizationId == ticket.TenantId && u.Id != ticket.UserId)
+                .ToList());
             var end = ticket.FinishedAt ?? ticket.UpdatedAt ?? now;
             var count = faker.Random.Int(1, MaxMessagesPerTicket);
 
@@ -186,6 +189,7 @@ public static class DbSeeder
                     AuthorId = fromCustomer ? ticket.UserId : support.Id,
                     Content = faker.PickRandom(fromCustomer ? CustomerMessages : SupportMessages),
                     SentAt = dates[i],
+                    TenantId = ticket.TenantId,
                 });
             }
         }
