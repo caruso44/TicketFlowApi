@@ -9,8 +9,7 @@ public static class TicketQueueConfig
         var settings = configuration.GetSection("Queue").Get<QueueSettings>() ?? new QueueSettings();
         services.AddSingleton(settings);
         services.AddSingleton<TicketQueue>();
-        if (settings.Enabled)
-            services.AddHostedService<TicketQueueWorker>();
+        services.AddHostedService<TicketQueueWorker>();
         return services;
     }
 

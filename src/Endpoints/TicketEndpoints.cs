@@ -32,8 +32,8 @@ public static class TicketEndpoints
             return ticket is null ? Results.NotFound() : Results.Ok(ticket);
         });
 
-        g.MapPost("/", async (CreateTicketRequest req, [FromHeader(Name = "Idempotency-Key")] string? key,HttpRequest http, ClaimsPrincipal principal,
-            AppDbContext db, QueueSettings queueSettings, TicketQueue queue) =>
+        g.MapPost("/", async (CreateTicketRequest req, [FromHeader(Name = "Idempotency-Key")] string? key,
+            HttpResponse response, ClaimsPrincipal principal, AppDbContext db, TicketQueue queue) =>
         {
             var me = await db.GetCurrentUserAsync(principal);
             if (me is null) return Results.Forbid();
@@ -45,47 +45,20 @@ public static class TicketEndpoints
                 return Results.BadRequest("Header Idempotency-Key é obrigatório.");
             if (key.Length > 100)
                 return Results.BadRequest("Idempotency-Key deve ter no máximo 100 caracteres.");
-            if (queueSettings.Enabled)
-            {
-                var job = new TicketJob(key, req.Title, req.Subject, me.Id, tenantId, DateTime.UtcNow);
-                if (!queue.TryEnqueue(job))
-                {
-                    http.HttpContext.Response.Headers.RetryAfter = "1";
-                    return Results.Problem("Fila de chamados cheia, tente novamente.", statusCode: StatusCodes.Status503ServiceUnavailable);
-                }
-                return Results.Accepted(value: new { idempotencyKey = job.IdempotencyKey, status = "queued" });
-            }
 
-            var existing = await db.Tickets.FirstOrDefaultAsync(t => t.TenantId == tenantId && t.IdempotencyKey == key);
+            // Retry of a request that was already processed: return the ticket instead of queueing again.
+            var existing = await db.Tickets.AsNoTracking()
+                .FirstOrDefaultAsync(t => t.TenantId == tenantId && t.IdempotencyKey == key);
             if (existing is not null) return Results.Ok(existing);
-        
 
-            var now = DateTime.UtcNow;
-            var ticket = new Ticket
+            var job = new TicketJob(key, req.Title, req.Subject, me.Id, tenantId, DateTime.UtcNow);
+            if (!queue.TryEnqueue(job))
             {
-                Title = req.Title,
-                Subject = req.Subject,
-                UserId = me.Id,
-                TenantId = tenantId,
-                IdempotencyKey = key,
-                CreatedAt = now,
-                ProcessedAt = now
-            };
-
-            db.Tickets.Add(ticket);
-            try
-            {
-                await db.SaveChangesAsync();
-            }
-            catch (DbUpdateException)
-            {
-                var created = await db.Tickets.AsNoTracking()
-                    .FirstOrDefaultAsync(t => t.TenantId == tenantId && t.IdempotencyKey == key);
-                if (created is null) throw;
-                return Results.Ok(created);
+                response.Headers.RetryAfter = "1";
+                return Results.Problem("Fila de chamados cheia, tente novamente.", statusCode: StatusCodes.Status503ServiceUnavailable);
             }
 
-            return Results.Created($"/tickets/{ticket.Id}", ticket);   // 201
+            return Results.Accepted(value: new { idempotencyKey = key, status = "queued" });
         });
 
         g.MapPut("/{id:int}", async (int id, UpdateTicketRequest req, ClaimsPrincipal principal, AppDbContext db) =>
