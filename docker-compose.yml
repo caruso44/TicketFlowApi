@@ -28,6 +28,12 @@ services:
       Email__Password: ${Email__Password:-}
       Email__From: ${Email__From:-noreply@ticketflow.local}
       Email__ConfirmationUrl: ${Email__ConfirmationUrl:-http://localhost:3001/confirmar}
+      RateLimit__Enabled: ${RateLimit__Enabled:-true}
+      RateLimit__PerClientPermitPerMinute: ${RateLimit__PerClientPermitPerMinute:-120}
+      RateLimit__ConcurrencyLimit: ${RateLimit__ConcurrencyLimit:-100}
+      RateLimit__QueueLimit: ${RateLimit__QueueLimit:-500}
+      Queue__Enabled: ${Queue__Enabled:-false}
+      Queue__Capacity: ${Queue__Capacity:-5000}
     ports:
       - "5235:8080"
     depends_on:

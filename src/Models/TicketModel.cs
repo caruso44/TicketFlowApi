@@ -11,4 +11,6 @@ public class Ticket
     public DateTime? UpdatedAt { get; set; } 
     public DateTime? FinishedAt {get; set; }
     public int TenantId {get; set; }
+    public string? IdempotencyKey { get; set; }
+    public DateTime? ProcessedAt { get; set; }
 }
