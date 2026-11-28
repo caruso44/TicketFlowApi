@@ -12,7 +12,8 @@ builder.Services.AddOpenApiDocumentation();
 builder.Services.AddDataBase(builder.Configuration);
 builder.Services.AddEmail(builder.Configuration);
 builder.Services.AddJwtAuthentication(builder.Configuration);
-builder.Services.AddRateLimitAndThrottling(); 
+builder.Services.AddRateLimitAndThrottling(builder.Configuration);
+builder.Services.AddTicketQueue(builder.Configuration);
 builder.Services.AddAuthorization();
 var app = builder.Build();
 
@@ -48,12 +49,14 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseRateLimiter();
+if (app.Configuration.GetValue("RateLimit:Enabled", true))
+    app.UseRateLimiter();
 
 app.MapOrganizationEndpoints();
 app.MapUserEndpoints();
 app.MapTicketEndpoints();
 app.MapMessageEndpoints();
 app.MapLoginEndpoints();
+app.MapQueueStatsEndpoint();
 
 app.Run();

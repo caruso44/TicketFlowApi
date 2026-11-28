@@ -28,6 +28,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .WithMany()
             .HasForeignKey(t => t.UserId);
         modelBuilder.Entity<Ticket>()
+            .HasIndex(t => new { t.TenantId, t.IdempotencyKey })
+            .IsUnique();
+        modelBuilder.Entity<Ticket>()
             .HasOne<Organization>()
             .WithMany()
             .HasForeignKey(t => t.TenantId)

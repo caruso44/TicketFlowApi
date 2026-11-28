@@ -11,7 +11,7 @@ public static class MessageEndpoints
 {
     public static void MapMessageEndpoints(this WebApplication app)
     {
-        var g = app.MapGroup("/tickets/{ticketId:int}/messages").RequireAuthorization().RequireRateLimiting("throttling").RequireRateLimiting("ratelimit");
+        var g = app.MapGroup("/tickets/{ticketId:int}/messages").RequireAuthorization().RequireRateLimiting("ratelimit");
 
         g.MapGet("/", async (int ticketId, ClaimsPrincipal principal, AppDbContext db) =>
         {
