@@ -7,8 +7,8 @@ public class RateLimitSettings
 {
     public bool Enabled { get; set; } = true;
     public int PerClientPermitPerMinute { get; set; } = 120;
-    public int ConcurrencyLimit { get; set; } = 100;
-    public int QueueLimit { get; set; } = 500;
+    public int ConcurrencyLimit { get; set; } = 1000;
+    public int QueueLimit { get; set; } = 10000;
 }
 
 public static class RateLimitAndThrottlingConfig
@@ -16,6 +16,7 @@ public static class RateLimitAndThrottlingConfig
     public static IServiceCollection AddRateLimitAndThrottling(this IServiceCollection services, IConfiguration configuration)
     {
         var cfg = configuration.GetSection("RateLimit").Get<RateLimitSettings>() ?? new RateLimitSettings();
+        services.AddSingleton(cfg);
 
         services.AddRateLimiter(options =>
         {

@@ -4,13 +4,15 @@ namespace TicketAPI.Queue;
 
 public class QueueSettings
 {
-    public bool Enabled { get; set; }
-    public int Capacity { get; set; } = 5000;
+    public int Capacity { get; set; } = 10000;
     public int BatchSize { get; set; } = 200;
     public int MaxRetries { get; set; } = 8;
 }
 
 public record TicketJob(string IdempotencyKey, string Title, string Subject, int UserId, int TenantId, DateTime CreatedAt);
+
+public record QueueStats(long Depth, long MaxDepth, int Capacity, long Enqueued, long Rejected,
+    long Processed, long DuplicatesSkipped, long Dropped);
 
 public class TicketQueue(QueueSettings settings)
 {
@@ -44,15 +46,13 @@ public class TicketQueue(QueueSettings settings)
     }
     public void MarkDropped(int count) => Interlocked.Add(ref _dropped, count);
 
-    public object Stats() => new
-    {
-        depth = Interlocked.Read(ref _depth),
-        maxDepth = Interlocked.Read(ref _maxDepth),
-        capacity = settings.Capacity,
-        enqueued = Interlocked.Read(ref _enqueued),
-        rejected = Interlocked.Read(ref _rejected),
-        processed = Interlocked.Read(ref _processed),
-        duplicatesSkipped = Interlocked.Read(ref _duplicates),
-        dropped = Interlocked.Read(ref _dropped)
-    };
+    public QueueStats Stats() => new(
+        Depth: Interlocked.Read(ref _depth),
+        MaxDepth: Interlocked.Read(ref _maxDepth),
+        Capacity: settings.Capacity,
+        Enqueued: Interlocked.Read(ref _enqueued),
+        Rejected: Interlocked.Read(ref _rejected),
+        Processed: Interlocked.Read(ref _processed),
+        DuplicatesSkipped: Interlocked.Read(ref _duplicates),
+        Dropped: Interlocked.Read(ref _dropped));
 }
